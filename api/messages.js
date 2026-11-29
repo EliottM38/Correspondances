@@ -22,7 +22,10 @@ module.exports = async (req, res) => {
         if (!r.ok || f.actif !== true || !Array.isArray(f.questions) || !f.questions.length || f.questions.length > 20 || b.reponses.length !== f.questions.length) throw Error();
         const canal = b.canal === 'app' ? 'app' : 'site';
         if (f.canal && f.canal !== 'les-deux' && f.canal !== canal) throw Error();
+        const visibles=[];
         const lignes = f.questions.map((q,i)=>{
+          if(q.condition){const j=f.questions.findIndex((x,k)=>k<i&&x.qid===q.condition.question);visibles[i]=j>=0&&visibles[j]&&b.reponses[j]===q.condition.valeur;}else visibles[i]=true;
+          if(!visibles[i]) return null;
           const valeur=b.reponses[i], multiple=q.type==='multiple';
           if (multiple && !Array.isArray(valeur)) throw Error();
           if (!multiple && typeof valeur !== 'string') throw Error();
@@ -37,7 +40,7 @@ module.exports = async (req, res) => {
           if (rempli && q.type==='email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(liste[0])) throw Error();
           return (i+1)+'. '+String(q.titre||'').slice(0,160)+'\n'+(rempli?liste.join(', '):'Non renseigné');
         });
-        type = 'Formulaire · ' + String(f.titre || '').slice(0,120); message = lignes.join('\n\n');
+        type = 'Formulaire · ' + String(f.titre || '').slice(0,120); message = lignes.filter(Boolean).join('\n\n');
       } catch { return res.status(400).json({ erreur: 'Formulaire indisponible ou réponses incomplètes.' }); }
     }
     const appareil = type === 'Bug de l’application' ? String(b.appareil || '').trim().slice(0, 160) : '';

@@ -110,7 +110,7 @@ print:'<path d="M6 9V3h12v6M6 18H4a1 1 0 01-1-1v-6a2 2 0 012-2h14a2 2 0 012 2v6a
 share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6l6.8-4.2M8.6 13.4l6.8 4.2"/>'};
 const tb=(a,i,l)=>`<button type="button" class="tb" ${a}>${svg(IC[i])}<span class="lb">${l}</span></button>`;
 const COL=['var(--pink)','var(--amber)','var(--blue)','var(--lav)'];
-const links=[['index.html','Accueil','home'],['fonctionnalites.html','Fonctionnalités','fonct'],['a-propos.html','À propos','apropos'],['actualites.html','Actualités','actus'],['aide.html','Aide','aide'],['contact.html','Contact','contact']];
+const links=[['index.html','Accueil','home'],['fonctionnalites.html','Fonctionnalités','fonct'],['a-propos.html','À propos','apropos'],['actualites.html','Actualités','actus'],['aide.html','Aide','aide'],['contact.html','Contact','contact'],['formulaire.html','Formulaires','formulaires']];
 const form=id=>`<form class="wl" novalidate><div class="row"><label class="sr" for="em${id}">Votre email</label><input id="em${id}" type="email" name="email" placeholder="Votre email" autocomplete="email" required><input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="cta" type="submit"><span>${E('cta')}</span></button></div><label class="cc" for="ok${id}"><input id="ok${id}" type="checkbox" name="accord"><span>J’accepte de recevoir un email à l’ouverture de l’app. Je peux me désinscrire à tout moment. <a href="confidentialite.html">Confidentialité</a></span></label><p class="fm" role="alert" aria-live="polite"></p></form>`;
 const eb=(l,c)=>`<div class="eb"${c?` style="--c:${c}"`:''}>${l}</div>`;
 const LN=P=>`<nav class="legal-nav" aria-label="Pages légales">${[['mentions.html','Mentions légales','mentions'],['confidentialite.html','Confidentialité','confid'],['cgu.html','Conditions d’utilisation','cgu'],['licences.html','Crédits et licences','credits'],['desinscription.html','Me désinscrire','unsub']].map(l=>`<a href="${l[0]}"${l[2]===P?' aria-current="page"':''}>${l[1]}</a>`).join('')}</nav>`;
@@ -222,7 +222,7 @@ if(!cf.elements.accord.checked){const i=cf.elements.accord,d=i.closest('.fd');d.
 if(first){cf.classList.remove('shake');void cf.offsetWidth;cf.classList.add('shake');first.focus();return}
 if(Date.now()-(+ss.g('cft')||0)<30000){m.textContent='Message déjà envoyé à l’instant. Patientez quelques secondes avant d’en envoyer un autre.';m.className='fm err';return}
 b.classList.add('ld');sp.textContent='Envoi…';
-let error;try{error=await put('messages',v,{source:src(),consent_at:new Date().toISOString()})}catch(x){error={code:'net'}}
+let error;try{const r=await fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'contact',type:v.sujet,email:v.email,message:v.message,accord:true})});error=r.ok?null:{code:String(r.status)}}catch(x){error={code:'net'}}
 b.classList.remove('ld');sp.textContent=lab;
 if(error){m.textContent='Le message n’a pas pu être envoyé. Vérifiez votre connexion puis réessayez.';m.className='fm err';cf.classList.remove('shake');void cf.offsetWidth;cf.classList.add('shake');toast('Message non envoyé.','err');return}
 ss.s('cft',Date.now());cf.reset();cnt.textContent='0 / 4000';m.textContent='Message envoyé. Merci !';m.className='fm good';

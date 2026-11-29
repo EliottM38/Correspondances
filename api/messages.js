@@ -5,23 +5,35 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.status(405).json({ erreur: 'Méthode non autorisée' }); return; }
   const b = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
-  if (b.action === 'signaler') {
+  if (b.action === 'signaler' || b.action === 'contact' || b.action === 'formulaire') {
     const email = String(b.email || '').trim().toLowerCase();
-    const message = String(b.message || '').trim();
+    let message = String(b.message || '').trim();
     const contexte = String(b.contexte || '').trim().slice(0, 300);
     const types = ['Information incorrecte', 'Information manquante', 'Modification d’une information', 'Bug de l’application'];
-    const type = b.type == null ? 'Un bug' : String(b.type);
-    if (b.type != null && !types.includes(type)) return res.status(400).json({ erreur: 'Type de signalement invalide.' });
+    let type = b.type == null ? 'Un bug' : String(b.type);
+    if (b.action === 'signaler' && b.type != null && !types.includes(type)) return res.status(400).json({ erreur: 'Type de signalement invalide.' });
+    if (b.action === 'contact') type = ['Une question','Une idée','Un bug','Autre'].includes(b.type) ? b.type : 'Contact';
+    if (b.action === 'formulaire') {
+      if (!/^[a-z0-9-]{1,50}$/.test(String(b.formulaire || '')) || !Array.isArray(b.reponses)) return res.status(400).json({ erreur: 'Formulaire invalide.' });
+      const api = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), key = process.env.SUPABASE_ANON_KEY || '';
+      try {
+        const r = await fetch(api + '/rest/v1/site_content?select=value&key=eq.' + encodeURIComponent('formulaire.' + b.formulaire), { headers: { apikey: key, Authorization: 'Bearer ' + key } });
+        const rows = await r.json(); const f = JSON.parse(rows?.[0]?.value || '{}');
+        if (!r.ok || f.actif !== true || !Array.isArray(f.questions) || !f.questions.length || f.questions.length > 20 || b.reponses.length !== f.questions.length) throw Error();
+        const lignes = f.questions.map((q,i)=>{ const reponse=String(b.reponses[i] || '').trim(); if (!reponse || reponse.length > 500 || (q.type === 'choix' && !(q.options||[]).includes(reponse))) throw Error(); return (i+1)+'. '+String(q.titre||'').slice(0,160)+'\n'+reponse; });
+        type = 'Formulaire · ' + String(f.titre || '').slice(0,120); message = lignes.join('\n\n');
+      } catch { return res.status(400).json({ erreur: 'Formulaire indisponible ou réponses incomplètes.' }); }
+    }
     const appareil = type === 'Bug de l’application' ? String(b.appareil || '').trim().slice(0, 160) : '';
     const versionApp = type === 'Bug de l’application' ? String(b.versionApp || '').trim().slice(0, 40) : '';
     const technique = [appareil && 'Appareil : ' + appareil, versionApp && 'Version de l’application : ' + versionApp].filter(Boolean).join('\n');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || message.length < 10 || message.length > 3500 || b.accord !== true)
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || message.length < (b.action === 'formulaire' ? 1 : 10) || message.length > 3500 || b.accord !== true)
       return res.status(400).json({ erreur: 'Vérifiez votre adresse, votre message et votre accord.' });
     const base = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-    const key = process.env.SUPABASE_ANON_KEY;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!base || !key) return res.status(503).json({ erreur: 'Service temporairement indisponible.' });
     try {
-      const r = await fetch(base + '/rest/v1/messages', { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ nom: '', email, sujet: type, message: (contexte ? 'Fiche concernée : ' + contexte + '\n\n' : '') + message + (technique ? '\n\n' + technique : '') }) });
+      const r = await fetch(base + '/rest/v1/contact_messages', { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ nom: '', email, message: '[' + type + ']\n' + (contexte ? 'Fiche concernée : ' + contexte + '\n\n' : '') + message + (technique ? '\n\n' + technique : '') }) });
       if (!r.ok) return res.status(502).json({ erreur: 'Envoi impossible. Réessayez plus tard.' });
       return res.status(200).json({ ok: true });
     } catch { return res.status(502).json({ erreur: 'Envoi impossible. Réessayez plus tard.' }); }
@@ -40,7 +52,7 @@ module.exports = async (req, res) => {
   if (!['proprietaire', 'administrateur'].includes(me.role)) { res.status(403).json({ erreur: 'Accès réservé aux administrateurs.' }); return; }
   const mod = ['proprietaire', 'administrateur', 'moderateur'].includes(me.role);
   const H = { apikey: sk, Authorization: 'Bearer ' + sk, 'Content-Type': 'application/json' };
-  const T = base + '/rest/v1/messages';
+  const T = base + '/rest/v1/contact_messages';
   try {
     if (b.action === 'lire') {
       const r = await fetch(T + '?select=*&limit=300', { headers: H });

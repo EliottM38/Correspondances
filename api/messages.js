@@ -9,13 +9,19 @@ module.exports = async (req, res) => {
     const email = String(b.email || '').trim().toLowerCase();
     const message = String(b.message || '').trim();
     const contexte = String(b.contexte || '').trim().slice(0, 300);
+    const types = ['Information incorrecte', 'Information manquante', 'Modification d’une information', 'Bug de l’application'];
+    const type = b.type == null ? 'Un bug' : String(b.type);
+    if (b.type != null && !types.includes(type)) return res.status(400).json({ erreur: 'Type de signalement invalide.' });
+    const appareil = type === 'Bug de l’application' ? String(b.appareil || '').trim().slice(0, 160) : '';
+    const versionApp = type === 'Bug de l’application' ? String(b.versionApp || '').trim().slice(0, 40) : '';
+    const technique = [appareil && 'Appareil : ' + appareil, versionApp && 'Version de l’application : ' + versionApp].filter(Boolean).join('\n');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || message.length < 10 || message.length > 3500 || b.accord !== true)
       return res.status(400).json({ erreur: 'Vérifiez votre adresse, votre message et votre accord.' });
     const base = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
     const key = process.env.SUPABASE_ANON_KEY;
     if (!base || !key) return res.status(503).json({ erreur: 'Service temporairement indisponible.' });
     try {
-      const r = await fetch(base + '/rest/v1/messages', { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ nom: '', email, sujet: 'Un bug', message: (contexte ? 'Fiche concernée : ' + contexte + '\n\n' : '') + message }) });
+      const r = await fetch(base + '/rest/v1/messages', { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ nom: '', email, sujet: type, message: (contexte ? 'Fiche concernée : ' + contexte + '\n\n' : '') + message + (technique ? '\n\n' + technique : '') }) });
       if (!r.ok) return res.status(502).json({ erreur: 'Envoi impossible. Réessayez plus tard.' });
       return res.status(200).json({ ok: true });
     } catch { return res.status(502).json({ erreur: 'Envoi impossible. Réessayez plus tard.' }); }

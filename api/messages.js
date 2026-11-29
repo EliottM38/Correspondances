@@ -33,7 +33,7 @@ module.exports = async (req, res) => {
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!base || !key) return res.status(503).json({ erreur: 'Service temporairement indisponible.' });
     try {
-      const r = await fetch(base + '/rest/v1/contact_messages', { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ nom: '', email, message: '[' + type + ']\n' + (contexte ? 'Fiche concernée : ' + contexte + '\n\n' : '') + message + (technique ? '\n\n' + technique : '') }) });
+      const r = await fetch(base + '/rest/v1/contact_messages', { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ nom: b.action === 'contact' ? String(b.nom || '').trim().slice(0, 80) : '', email, message: '[' + type + ']\n' + (contexte ? 'Fiche concernée : ' + contexte + '\n\n' : '') + message + (technique ? '\n\n' + technique : '') }) });
       if (!r.ok) return res.status(502).json({ erreur: 'Envoi impossible. Réessayez plus tard.' });
       return res.status(200).json({ ok: true });
     } catch { return res.status(502).json({ erreur: 'Envoi impossible. Réessayez plus tard.' }); }

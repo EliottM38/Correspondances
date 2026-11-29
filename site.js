@@ -222,7 +222,7 @@ if(!cf.elements.accord.checked){const i=cf.elements.accord,d=i.closest('.fd');d.
 if(first){cf.classList.remove('shake');void cf.offsetWidth;cf.classList.add('shake');first.focus();return}
 if(Date.now()-(+ss.g('cft')||0)<30000){m.textContent='Message déjà envoyé à l’instant. Patientez quelques secondes avant d’en envoyer un autre.';m.className='fm err';return}
 b.classList.add('ld');sp.textContent='Envoi…';
-let error;try{const r=await fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'contact',type:v.sujet,email:v.email,message:v.message,accord:true})});error=r.ok?null:{code:String(r.status)}}catch(x){error={code:'net'}}
+let error;try{const r=await fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'contact',type:v.sujet,nom:v.nom,email:v.email,message:v.message,accord:true})});error=r.ok?null:{code:String(r.status)}}catch(x){error={code:'net'}}
 b.classList.remove('ld');sp.textContent=lab;
 if(error){m.textContent='Le message n’a pas pu être envoyé. Vérifiez votre connexion puis réessayez.';m.className='fm err';cf.classList.remove('shake');void cf.offsetWidth;cf.classList.add('shake');toast('Message non envoyé.','err');return}
 ss.s('cft',Date.now());cf.reset();cnt.textContent='0 / 4000';m.textContent='Message envoyé. Merci !';m.className='fm good';

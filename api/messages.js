@@ -20,14 +20,30 @@ module.exports = async (req, res) => {
         const r = await fetch(api + '/rest/v1/site_content?select=value&key=eq.' + encodeURIComponent('formulaire.' + b.formulaire), { headers: { apikey: key, Authorization: 'Bearer ' + key } });
         const rows = await r.json(); const f = JSON.parse(rows?.[0]?.value || '{}');
         if (!r.ok || f.actif !== true || !Array.isArray(f.questions) || !f.questions.length || f.questions.length > 20 || b.reponses.length !== f.questions.length) throw Error();
-        const lignes = f.questions.map((q,i)=>{ const reponse=String(b.reponses[i] || '').trim(); if (!reponse || reponse.length > 500 || (q.type === 'choix' && !(q.options||[]).includes(reponse))) throw Error(); return (i+1)+'. '+String(q.titre||'').slice(0,160)+'\n'+reponse; });
+        const canal = b.canal === 'app' ? 'app' : 'site';
+        if (f.canal && f.canal !== 'les-deux' && f.canal !== canal) throw Error();
+        const lignes = f.questions.map((q,i)=>{
+          const valeur=b.reponses[i], multiple=q.type==='multiple';
+          if (multiple && !Array.isArray(valeur)) throw Error();
+          if (!multiple && typeof valeur !== 'string') throw Error();
+          const liste=multiple?valeur.map(x=>String(x).trim()):[valeur.trim()];
+          if (liste.length>20 || liste.some(x=>x.length>500)) throw Error();
+          const rempli=liste.some(Boolean); if (q.requis!==false && !rempli) throw Error();
+          if (rempli && ['choix','multiple','liste'].includes(q.type) && liste.some(x=>!(q.options||[]).includes(x))) throw Error();
+          if (rempli && q.type==='etoiles' && !/^[1-5]$/.test(liste[0])) throw Error();
+          if (rempli && q.type==='echelle' && !/^(10|[0-9])$/.test(liste[0])) throw Error();
+          if (rempli && q.type==='nombre' && !Number.isFinite(Number(liste[0]))) throw Error();
+          if (rempli && q.type==='date' && !/^\d{4}-\d{2}-\d{2}$/.test(liste[0])) throw Error();
+          if (rempli && q.type==='email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(liste[0])) throw Error();
+          return (i+1)+'. '+String(q.titre||'').slice(0,160)+'\n'+(rempli?liste.join(', '):'Non renseigné');
+        });
         type = 'Formulaire · ' + String(f.titre || '').slice(0,120); message = lignes.join('\n\n');
       } catch { return res.status(400).json({ erreur: 'Formulaire indisponible ou réponses incomplètes.' }); }
     }
     const appareil = type === 'Bug de l’application' ? String(b.appareil || '').trim().slice(0, 160) : '';
     const versionApp = type === 'Bug de l’application' ? String(b.versionApp || '').trim().slice(0, 40) : '';
     const technique = [appareil && 'Appareil : ' + appareil, versionApp && 'Version de l’application : ' + versionApp].filter(Boolean).join('\n');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || message.length < (b.action === 'formulaire' ? 1 : 10) || message.length > 3500 || b.accord !== true)
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || message.length < (b.action === 'formulaire' ? 1 : 10) || message.length > (b.action === 'formulaire' ? 14000 : 3500) || b.accord !== true)
       return res.status(400).json({ erreur: 'Vérifiez votre adresse, votre message et votre accord.' });
     const base = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

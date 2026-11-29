@@ -15,14 +15,15 @@ module.exports = async (req, res) => {
     if (!r.ok) { res.status(401).json({ erreur: 'Session expirée' }); return; }
     me = await r.json();
   } catch (e) { res.status(502).json({ erreur: 'Vérification impossible' }); return; }
+  if (!['proprietaire', 'administrateur'].includes(me.role)) { res.status(403).json({ erreur: 'Accès réservé aux administrateurs.' }); return; }
   const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
   const mod = ['proprietaire', 'administrateur', 'moderateur'].includes(me.role);
   const H = { apikey: sk, Authorization: 'Bearer ' + sk, 'Content-Type': 'application/json' };
-  const T = base + '/rest/v1/contact_messages';
+  const T = base + '/rest/v1/messages';
   try {
     if (b.action === 'lire') {
-      const r = await fetch(T + '?select=*&order=created_at.desc&limit=300', { headers: H });
-      if (!r.ok) throw new Error('La table contact_messages est-elle créée (fichier SQL) ?');
+      const r = await fetch(T + '?select=*&limit=300', { headers: H });
+      if (!r.ok) throw new Error('Lecture des messages impossible.');
       res.status(200).json({ messages: await r.json() });
     } else if (b.action === 'lu' && Number.isInteger(+b.id) && me.role !== 'lecture') {
       await fetch(T + '?id=eq.' + (+b.id), { method: 'PATCH', headers: H, body: JSON.stringify({ lu: b.lu !== false }) });

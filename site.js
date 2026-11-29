@@ -208,7 +208,7 @@ m.textContent=dup?'Vous êtes déjà sur la liste.':'Inscription enregistrée.';
 confirmDlg(dup?'Vous êtes déjà inscrit·e':'C’est noté !',dup?'Cette adresse est déjà sur la liste. Vous serez prévenu·e dès l’ouverture.':'Vous serez prévenu·e dès l’ouverture. Un seul message, rien d’autre.')}));
 // Formulaire de contact
 const cf=$('.cf');
-if(cf){const ta=cf.elements.message,cnt=$('.cnt');ta.addEventListener('input',()=>cnt.textContent=ta.value.length+' / 4000');
+if(cf){if(new URLSearchParams(location.search).get('sujet')==='bug')cf.elements.sujet.value='Un bug';const ta=cf.elements.message,cnt=$('.cnt');ta.addEventListener('input',()=>cnt.textContent=ta.value.length+' / 4000');
 cf.addEventListener('submit',async e=>{e.preventDefault();
 const m=cf.querySelector('.fm'),b=cf.querySelector('button.cta'),sp=b.querySelector('span'),lab=sp.textContent;
 cf.querySelectorAll('.fd').forEach(d=>{d.classList.remove('bad');d.querySelector('.er')&&(d.querySelector('.er').textContent='');d.querySelectorAll('[aria-invalid]').forEach(i=>i.removeAttribute('aria-invalid'))});

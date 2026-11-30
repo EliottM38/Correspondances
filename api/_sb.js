@@ -2,9 +2,9 @@
 const base = () => (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const get = async (path) => {
   const u = base();
-  if (!u) return [];
+  if (!u) throw new Error('Supabase non configuré');
   const r = await fetch(u + '/rest/v1/' + path, { headers: { apikey: process.env.SUPABASE_ANON_KEY || '', Authorization: 'Bearer ' + (process.env.SUPABASE_ANON_KEY || '') } });
-  if (!r.ok) return [];
+  if (!r.ok) throw new Error('Lecture Supabase indisponible');
   return r.json();
 };
 const origin = (req) => 'https://' + (req.headers['x-forwarded-host'] || req.headers.host);

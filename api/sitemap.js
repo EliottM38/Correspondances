@@ -3,7 +3,7 @@ const PAGES = ['/', '/fonctionnalites.html', '/a-propos.html', '/actualites.html
 module.exports = async (req, res) => {
   const o = origin(req);
   let actus = [];
-  try { actus = await get('actualites?select=id,publie_le&order=publie_le.desc&limit=500'); } catch (e) {}
+  try { actus = await get('actualites?select=id,publie_le&order=publie_le.desc&limit=500'); } catch { return res.status(503).send('Plan du site temporairement indisponible.'); }
   const u = (loc, d) => '<url><loc>' + xml(o + loc) + '</loc>' + (d ? '<lastmod>' + new Date(d).toISOString().slice(0, 10) + '</lastmod>' : '') + '</url>';
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');

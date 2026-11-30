@@ -3,7 +3,7 @@ const plain = (s) => String(s || '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').r
 module.exports = async (req, res) => {
   const o = origin(req);
   let a = [];
-  try { a = await get('actualites?select=id,titre,contenu,categorie,publie_le&order=publie_le.desc&limit=30'); } catch (e) {}
+  try { a = await get('actualites?select=id,titre,contenu,categorie,publie_le&order=publie_le.desc&limit=30'); } catch { return res.status(503).send('Actualités temporairement indisponibles.'); }
   if (!Array.isArray(a)) a = [];
   res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');

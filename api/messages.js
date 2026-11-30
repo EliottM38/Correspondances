@@ -1,3 +1,4 @@
+const limiter = require('./_rate-limit');
 // Messages du formulaire de contact, pour l'espace interne.
 // Le jeton de session est vérifié auprès de la fonction « admin » existante (action « moi »).
 // Variable à créer dans Vercel : SUPABASE_SERVICE_ROLE_KEY (secrète, jamais envoyée au navigateur).
@@ -6,6 +7,10 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.status(405).json({ erreur: 'Méthode non autorisée' }); return; }
   const b = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
   if (b.action === 'signaler' || b.action === 'contact' || b.action === 'formulaire') {
+    try {
+      if (!await limiter(req, 'messages-minute', 60, 5) || !await limiter(req, 'messages-jour', 86400, 40))
+        return res.status(429).json({ erreur: 'Trop de messages. Réessayez plus tard.' });
+    } catch { return res.status(503).json({ erreur: 'Service temporairement indisponible.' }); }
     const email = String(b.email || '').trim().toLowerCase();
     let message = String(b.message || '').trim();
     const contexte = String(b.contexte || '').trim().slice(0, 300);
@@ -61,7 +66,7 @@ module.exports = async (req, res) => {
   const sk = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !sk) { res.status(500).json({ erreur: 'Variable SUPABASE_SERVICE_ROLE_KEY manquante dans Vercel.' }); return; }
   const auth = req.headers.authorization || '';
-  if (!/^Bearer \S+/.test(auth)) { res.status(401).json({ erreur: 'Non connecté' }); return; }
+  if (!/^Bearer \S+$/.test(auth)) { res.status(401).json({ erreur: 'Non connecté' }); return; }
   let me;
   try {
     const r = await fetch(base + '/functions/v1/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: auth, apikey: process.env.SUPABASE_ANON_KEY || '' }, body: JSON.stringify({ action: 'moi' }) });
@@ -74,14 +79,20 @@ module.exports = async (req, res) => {
   const T = base + '/rest/v1/contact_messages';
   try {
     if (b.action === 'lire') {
-      const r = await fetch(T + '?select=*&limit=300', { headers: H });
+      const avant = b.avant == null ? null : Number(b.avant);
+      if (avant !== null && (!Number.isSafeInteger(avant) || avant < 1)) return res.status(400).json({ erreur: 'Page invalide.' });
+      const r = await fetch(T + '?select=*&order=id.desc&limit=101' + (avant === null ? '' : '&id=lt.' + avant), { headers: H });
       if (!r.ok) throw new Error('Lecture des messages impossible.');
-      res.status(200).json({ messages: await r.json() });
+      const messages = await r.json();
+      const suite = messages.length > 100;
+      res.status(200).json({ messages: messages.slice(0, 100), suite });
     } else if (b.action === 'lu' && Number.isInteger(+b.id) && me.role !== 'lecture') {
-      await fetch(T + '?id=eq.' + (+b.id), { method: 'PATCH', headers: H, body: JSON.stringify({ lu: b.lu !== false }) });
+      const r = await fetch(T + '?id=eq.' + (+b.id), { method: 'PATCH', headers: H, body: JSON.stringify({ lu: b.lu !== false }) });
+      if (!r.ok) throw new Error('Modification du message impossible.');
       res.status(200).json({ ok: true });
     } else if (b.action === 'supprimer' && Number.isInteger(+b.id) && mod) {
-      await fetch(T + '?id=eq.' + (+b.id), { method: 'DELETE', headers: H });
+      const r = await fetch(T + '?id=eq.' + (+b.id), { method: 'DELETE', headers: H });
+      if (!r.ok) throw new Error('Suppression du message impossible.');
       res.status(200).json({ ok: true });
     } else res.status(403).json({ erreur: 'Action non autorisée' });
   } catch (e) { res.status(500).json({ erreur: e.message || 'Erreur' }); }

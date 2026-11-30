@@ -13,3 +13,6 @@
 - Textes FR et EN : Textes du site (bouton Français / English).
 - Questions de l'aide : Aide (FAQ). Image de partage et captures : Captures d'écran.
 - Tant qu'aucune capture n'est envoyée, l'accueil affiche trois écrans d'illustration.
+
+## Protection des formulaires et de l’assistant
+Avant de déployer la version qui utilise la limitation partagée : exécuter `sql/rate-limit.sql` dans le SQL Editor du projet Supabase et vérifier que `SUPABASE_SERVICE_ROLE_KEY` est configurée côté Vercel. L’assistant et les envois de messages renvoient 503 si la protection est indisponible, afin de ne pas fonctionner sans limitation. La clé de service ne doit jamais être envoyée au navigateur. La limitation utilise l’adresse IP fournie par Vercel ; vérifier la configuration si un proxy de confiance est ajouté. Les compteurs pseudonymisés expirés sont supprimés progressivement.

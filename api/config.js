@@ -5,6 +5,7 @@ module.exports = (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.status(200).send('window.__CFG=' + JSON.stringify({
     url: process.env.SUPABASE_URL || '',
-    key: process.env.SUPABASE_ANON_KEY || ''
+    key: process.env.SUPABASE_ANON_KEY || '',
+    adminPasswordLogin: process.env.ADMIN_PASSWORD_LOGIN_ENABLED === 'true'
   }) + ';');
 };

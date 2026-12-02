@@ -1,4 +1,7 @@
 const limiter = require('./_rate-limit');
+const { formater } = require('./_discord-formulaires');
+const { destination } = require('./_discord-formulaires-prive');
+const crypto = require('node:crypto');
 // Messages du formulaire de contact, pour l'espace interne.
 // Le jeton de session est vérifié auprès de la fonction « admin » existante (action « moi »).
 // Variable à créer dans Vercel : SUPABASE_SERVICE_ROLE_KEY (secrète, jamais envoyée au navigateur).
@@ -13,6 +16,7 @@ module.exports = async (req, res) => {
     } catch { return res.status(503).json({ erreur: 'Service temporairement indisponible.' }); }
     const email = String(b.email || '').trim().toLowerCase();
     let message = String(b.message || '').trim();
+    let notificationDiscord = null;
     const contexte = String(b.contexte || '').trim().slice(0, 300);
     const types = ['Information incorrecte', 'Information manquante', 'Modification d’une information', 'Bug de l’application'];
     let type = b.type == null ? 'Un bug' : String(b.type);
@@ -28,6 +32,7 @@ module.exports = async (req, res) => {
         const canal = b.canal === 'app' ? 'app' : 'site';
         if (f.canal && f.canal !== 'les-deux' && f.canal !== canal) throw Error();
         const visibles=[];
+        const champsDiscord = [];
         const lignes = f.questions.map((q,i)=>{
           if(q.condition){const j=f.questions.findIndex((x,k)=>k<i&&x.qid===q.condition.question);visibles[i]=j>=0&&visibles[j]&&b.reponses[j]===q.condition.valeur;}else visibles[i]=true;
           if(!visibles[i]) return null;
@@ -43,9 +48,12 @@ module.exports = async (req, res) => {
           if (rempli && q.type==='nombre' && !Number.isFinite(Number(liste[0]))) throw Error();
           if (rempli && q.type==='date' && !/^\d{4}-\d{2}-\d{2}$/.test(liste[0])) throw Error();
           if (rempli && q.type==='email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(liste[0])) throw Error();
-          return (i+1)+'. '+String(q.titre||'').slice(0,160)+'\n'+(rempli?liste.join(', '):'Non renseigné');
+          const question=String(q.titre||'').slice(0,160), reponse=rempli?liste.join(', '):'Non renseigné';
+          champsDiscord.push({question,reponse});
+          return (i+1)+'. '+question+'\n'+reponse;
         });
         type = 'Formulaire · ' + String(f.titre || '').slice(0,120); message = lignes.filter(Boolean).join('\n\n');
+        if (f.discord_reponses === true) notificationDiscord = formater({titre:String(f.titre || '').slice(0,120),reponses:champsDiscord,date:new Date().toISOString()});
       } catch { return res.status(400).json({ erreur: 'Formulaire indisponible ou réponses incomplètes.' }); }
     }
     const appareil = type === 'Bug de l’application' ? String(b.appareil || '').trim().slice(0, 160) : '';
@@ -57,8 +65,26 @@ module.exports = async (req, res) => {
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!base || !key) return res.status(503).json({ erreur: 'Service temporairement indisponible.' });
     try {
-      const r = await fetch(base + '/rest/v1/contact_messages', { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ nom: b.action === 'contact' ? String(b.nom || '').trim().slice(0, 80) : '', email, message: '[' + type + ']\n' + (contexte ? 'Fiche concernée : ' + contexte + '\n\n' : '') + message + (technique ? '\n\n' + technique : '') }) });
+      const messageComplet='[' + type + ']\n' + (contexte ? 'Fiche concernée : ' + contexte + '\n\n' : '') + message + (technique ? '\n\n' + technique : '');
+      if(notificationDiscord && process.env.FORM_DISCORD_QUEUE_READY==='true'){
+        const id=b.submission_id==null?crypto.randomUUID():String(b.submission_id);
+        if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return res.status(400).json({erreur:'Identifiant invalide.'});
+        const saved=await fetch(base+'/rest/v1/rpc/formulaire_enregistrer',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({p_id:id,p_email:email,p_message:messageComplet,p_notifications:notificationDiscord}),signal:AbortSignal.timeout(8000)});
+        if(!saved.ok)return res.status(502).json({erreur:'Envoi impossible. Réessayez plus tard.'});
+        return res.status(200).json({ok:true});
+      }
+      const r = await fetch(base + '/rest/v1/contact_messages', { method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ nom: b.action === 'contact' ? String(b.nom || '').trim().slice(0, 80) : '', email, message: messageComplet }) });
       if (!r.ok) return res.status(502).json({ erreur: 'Envoi impossible. Réessayez plus tard.' });
+      if (notificationDiscord) {
+        // Le formulaire reste enregistré même si Discord est indisponible.
+        try {
+          const url = await destination();
+          for (const payload of notificationDiscord) {
+            const rep = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
+            if (!rep.ok) throw new Error('Envoi Discord impossible');
+          }
+        } catch { console.error('Notification de formulaire Discord non envoyée : réponse conservée dans la messagerie.'); }
+      }
       return res.status(200).json({ ok: true });
     } catch { return res.status(502).json({ erreur: 'Envoi impossible. Réessayez plus tard.' }); }
   }
@@ -70,7 +96,8 @@ module.exports = async (req, res) => {
   let me;
   try {
     const r = await fetch(base + '/functions/v1/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: auth, apikey: process.env.SUPABASE_ANON_KEY || '' }, body: JSON.stringify({ action: 'moi' }) });
-    if (!r.ok) { res.status(401).json({ erreur: 'Session expirée' }); return; }
+    if (r.status===401 || r.status===403) { res.status(401).json({ erreur: 'Session expirée' }); return; }
+    if (!r.ok) { res.status(503).json({ erreur: 'Vérification des droits temporairement indisponible.' }); return; }
     me = await r.json();
   } catch (e) { res.status(502).json({ erreur: 'Vérification impossible' }); return; }
   if (!['proprietaire', 'administrateur'].includes(me.role)) { res.status(403).json({ erreur: 'Accès réservé aux administrateurs.' }); return; }

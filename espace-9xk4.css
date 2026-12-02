@@ -125,6 +125,7 @@ label.b{display:inline-flex;flex-direction:row;margin:0;cursor:pointer}
 .lc{position:relative;width:min(460px,100%);text-align:center;display:grid;gap:16px;justify-items:center;background:var(--sf);border:1.5px solid var(--line);border-radius:var(--r);padding:52px 34px 40px;overflow:hidden}
 .lc::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,var(--pink) 0 33.3%,var(--amber) 0 66.6%,var(--blue) 0)}
 .lc img{width:60px;height:60px}.lc h1{font-size:38px}.lc p{color:var(--mu)}#lm{color:var(--er);font-weight:600}
+#admin-compte{width:100%;display:grid;gap:14px;text-align:left}#admin-compte[hidden]{display:none}#admin-compte label{display:grid;gap:6px}#admin-compte input{width:100%}#admin-compte button{width:100%}#admin-compte p{font-size:13px;text-align:center;margin:0}
 /* ===== Mobile ===== */
 @media(max-width:700px){.w{padding:0 16px}main{padding-left:16px;padding-right:16px}#ms{padding:0 16px 60px}.who,.bk,#mt span{display:none}.card{padding:20px}.kps{grid-template-columns:repeat(2,1fr)}.tiles{grid-template-columns:repeat(2,1fr)}.row{flex-wrap:wrap}.hb{grid-template-columns:80px 1fr 34px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}html{scroll-behavior:auto}}

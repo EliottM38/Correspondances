@@ -13,7 +13,13 @@ async function publier({guild,forum,token,ticket},envoyer=fetch){
   const sujet=sujetBug(ticket);let verif;
   try{verif=await envoyer('https://discord.com/api/v10/channels/'+forum,{headers:{Authorization:'Bot '+token},signal:AbortSignal.timeout(8000)});}catch{return {etat:'attente',delai:60}}
   if(!verif.ok)return {etat:'attente',delai:60};
-  try{const c=await verif.json();if(c.id!==forum||c.guild_id!==guild||c.type!==15)return {etat:'echec'}}catch{return {etat:'attente',delai:60}}
+  try{
+    const c=await verif.json();if(c.id!==forum||c.guild_id!==guild||c.type!==15)return {etat:'echec'};
+    const tags=Array.isArray(c.available_tags)?c.available_tags.filter(t=>/^\d{17,20}$/.test(t.id||'')&&!t.moderated):[];
+    const tag=tags.find(t=>String(t.name||'').trim().toLowerCase()==='en attente') || ((Number(c.flags||0)&16)!==0?tags[0]:null);
+    if(tag)sujet.applied_tags=[tag.id];
+    else if((Number(c.flags||0)&16)!==0)return {etat:'echec'};
+  }catch{return {etat:'attente',delai:60}}
   let rep;
   try{rep=await envoyer('https://discord.com/api/v10/channels/'+forum+'/threads',{method:'POST',headers:{Authorization:'Bot '+token,'Content-Type':'application/json'},body:JSON.stringify(sujet),signal:AbortSignal.timeout(10000)});}catch{return {etat:'incertain'}}
   if(rep.status===429){let delai=60;try{const b=await rep.json();if(Number.isFinite(b.retry_after))delai=Math.ceil(b.retry_after)}catch{}return {etat:'attente',delai:Math.min(Math.max(delai,1),3600)}}

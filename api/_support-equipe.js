@@ -44,7 +44,18 @@ module.exports=async function(req,res){
     fetch(base+'/rest/v1/support_messages?select=id,origine,corps,cree_a&ticket_id=eq.'+body.ticket+'&order=cree_a.desc,id.desc&limit=200',{headers,signal:AbortSignal.timeout(8000)})]);
    if(!t.ok||!m.ok)throw Error();const ticket=(await t.json())[0];if(!ticket)return res.status(404).json({erreur:'Demande introuvable.'});
    const messages=await m.json();if(!Array.isArray(messages))throw Error();
+   if(process.env.SUPPORT_IMAGES_READY==='true'&&messages.length){
+    const ids=messages.map(x=>x.id).filter(x=>UUID.test(x||''));
+    if(ids.length){const pieces=await fetch(base+'/rest/v1/support_pieces?select=message_id&message_id=in.('+ids.join(',')+')',{headers,signal:AbortSignal.timeout(8000)});if(!pieces.ok)throw Error();const vus=new Set((await pieces.json()).map(x=>x.message_id));for(const message of messages)message.piece=vus.has(message.id)}
+   }
    return res.status(200).json({ticket,messages:messages.reverse(),reponses_disponibles:process.env.SUPPORT_REPLIES_READY==='true'});
+  }
+  if(body.action==='piece'){
+   if(process.env.SUPPORT_IMAGES_READY!=='true'||!UUID.test(body.message_id||''))return res.status(400).json({erreur:'Image indisponible.'});
+   const msg=await fetch(base+'/rest/v1/support_messages?select=id&id=eq.'+body.message_id+'&ticket_id=eq.'+body.ticket+'&limit=1',{headers,signal:AbortSignal.timeout(8000)});
+   if(!msg.ok)throw Error();if(!(await msg.json()).length)return res.status(404).json({erreur:'Image introuvable.'});
+   const piece=await fetch(base+'/rest/v1/rpc/support_piece_lire_par_message',{method:'POST',headers,body:JSON.stringify({p_message_id:body.message_id}),signal:AbortSignal.timeout(8000)});
+   if(!piece.ok)throw Error();const image=await piece.json();if(!image)return res.status(404).json({erreur:'Image introuvable.'});return res.status(200).json(image);
   }
   if(body.action==='repondre'){
    if(process.env.SUPPORT_REPLIES_READY!=='true')return res.status(503).json({erreur:'Les réponses ne sont pas encore disponibles.'});
@@ -59,8 +70,12 @@ module.exports=async function(req,res){
    return res.status(200).json({ok:true,modifie:await r.json()});
   }
   if(body.action==='publier_bug'){
-   if(typeof body.titre!=='string'||body.titre.trim().length<5||body.titre.trim().length>150||/(@|https?:\/\/|www\.)/i.test(body.titre)||typeof utilisateur.nom!=='string'||!utilisateur.nom.trim()||utilisateur.nom.length>120)return res.status(400).json({erreur:'Titre public invalide.'});
-   const r=await fetch(base+'/rest/v1/rpc/support_publier_bug',{method:'POST',headers,body:JSON.stringify({p_ticket:body.ticket,p_acteur:utilisateur.nom,p_titre:body.titre.trim()}),signal:AbortSignal.timeout(8000)});
+   if(typeof body.titre!=='string'||body.titre.trim().length<3||body.titre.trim().length>150||/(@|https?:\/\/|www\.)/i.test(body.titre)||typeof utilisateur.nom!=='string'||!utilisateur.nom.trim()||utilisateur.nom.length>120)return res.status(400).json({erreur:'Le titre public doit comporter 3 à 150 caractères, sans adresse e-mail ni lien.'});
+   const params={p_ticket:body.ticket,p_acteur:utilisateur.nom,p_titre:body.titre.trim()};
+   if(process.env.SUPPORT_PUBLIC_MODERATION_READY==='true'){if(typeof body.description!=='string'||body.description.trim().length<10||body.description.trim().length>1500)return res.status(400).json({erreur:'Description publique invalide.'});params.p_description=body.description.trim()}
+   let fonction='support_publier_bug';
+   if(body.image!=null){if(process.env.SUPPORT_IMAGES_READY!=='true'||process.env.SUPPORT_PUBLIC_MODERATION_READY!=='true'||body.image_validee!==true||typeof body.image!=='string'||body.image.length>1398104)return res.status(400).json({erreur:'Image publique non validée.'});fonction='support_publier_bug_avec_piece';params.p_image=body.image;}
+   const r=await fetch(base+'/rest/v1/rpc/'+fonction,{method:'POST',headers,body:JSON.stringify(params),signal:AbortSignal.timeout(8000)});
    if(!r.ok)return res.status(409).json({erreur:'Publication impossible : demande déjà associée ou indisponible.'});
    return res.status(201).json({ok:true,id:await r.json()});
   }

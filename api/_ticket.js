@@ -38,6 +38,11 @@ module.exports = async function ticket(req, res) {
       const lecture=await m.json();if(!lecture||!lecture.ticket||!Array.isArray(lecture.messages))throw Error('messages');
       return res.status(200).json({ ticket:lecture.ticket, messages:lecture.messages, reponses_disponibles:process.env.SUPPORT_REPLIES_READY === 'true' });
     }
+    if (body.action==='piece') {
+      if(process.env.SUPPORT_IMAGES_READY!=='true'||typeof body.message_id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.message_id))return res.status(400).json({erreur:'Image indisponible.'});
+      const m=await fetch(base+'/rest/v1/support_messages?select=id&id=eq.'+body.message_id+'&ticket_id=eq.'+id+'&limit=1',{headers});if(!m.ok)throw Error('message');if(!(await m.json()).length)return res.status(404).json({erreur:'Image introuvable.'});
+      const r=await fetch(base+'/rest/v1/rpc/support_piece_lire_par_message',{method:'POST',headers,body:JSON.stringify({p_message_id:body.message_id})});if(!r.ok)throw Error('image');const image=await r.json();if(!image)return res.status(404).json({erreur:'Image introuvable.'});return res.status(200).json(image);
+    }
     if (body.action==='repondre') {
       if (ticket.statut==='ferme') return res.status(409).json({ erreur:'Ce ticket est fermé.' });
       if (typeof body.message!=='string' || !body.message.trim() || body.message.trim().length>3500) return res.status(400).json({ erreur:'Message invalide.' });

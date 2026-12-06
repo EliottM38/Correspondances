@@ -17,7 +17,9 @@ module.exports=async function(req,res){
     let traites=0;
     for(const job of jobs){
       let resultat;
-      try{const ok=await verifier({base,key,botToken:bot,guild,canal:job.canal,bot:app,roles});resultat=ok?await livrer({messageId:job.message_id,corps:job.corps,canal:job.canal,botToken:bot,origine:job.origine}):{etat:'erreur'};}catch{resultat={etat:'limite',retryAfter:60}}
+      try{const ok=await verifier({base,key,botToken:bot,guild,canal:job.canal,bot:app,roles});let piece;
+       if(ok&&job.corps==='📷 Image jointe'&&process.env.SUPPORT_IMAGES_READY==='true'){const image=await rpc('support_piece_lire_par_message',{p_message_id:job.message_id});if(!image.ok)throw Error();piece=await image.json();if(!piece)throw Error();}
+       resultat=ok?await livrer({messageId:job.message_id,corps:job.corps,canal:job.canal,botToken:bot,origine:job.origine,piece}):{etat:'erreur'};}catch{resultat={etat:'limite',retryAfter:60}}
       const etat=resultat.etat==='envoye'?'envoye':resultat.etat==='limite'?'attente':resultat.etat==='incertain'?'incertain':'echec';
       const ack=await rpc('support_resultat_livraison',{p_id:job.livraison_id,p_verrou:job.verrou_id,p_etat:etat,p_discord_id:resultat.discordId||null,p_delai:Math.ceil(resultat.retryAfter||60)});
       if(!ack.ok||await ack.json()!==true)throw Error();

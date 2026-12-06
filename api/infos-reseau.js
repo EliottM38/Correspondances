@@ -26,6 +26,10 @@ module.exports = async (req, res) => {
           });
           if (jours.every(Boolean)) data.horairesHebdo = jours;
         }
+        if (['arret','parking'].includes(type) && [1,2].includes(value.accessibilite)) data.accessibilite = value.accessibilite;
+        if (type === 'arret' && Array.isArray(value.servicesLies)) {
+          data.servicesLies = value.servicesLies.slice(0,100).filter(x => x && ['parking','agence'].includes(x.type) && typeof x.id === 'string' && /^[A-Za-z0-9_:-]{1,100}$/.test(x.id) && typeof x.nom === 'string' && Number.isFinite(x.latitude) && Math.abs(x.latitude)<=90 && Number.isFinite(x.longitude) && Math.abs(x.longitude)<=180).map(x => ({id:x.id,type:x.type,nom:x.nom.slice(0,100),latitude:x.latitude,longitude:x.longitude}));
+        }
         if (type === 'arret' && Array.isArray(value.planPoints)) {
           data.planPoints = value.planPoints.slice(0,100).filter(p => p && typeof p.texte === 'string' && p.texte.trim() && Number.isFinite(p.latitude) && Math.abs(p.latitude) <= 90 && Number.isFinite(p.longitude) && Math.abs(p.longitude) <= 180).map(p => ({
             texte:p.texte.slice(0,100), latitude:p.latitude, longitude:p.longitude,

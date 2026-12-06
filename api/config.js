@@ -6,6 +6,7 @@ module.exports = (req, res) => {
   res.status(200).send('window.__CFG=' + JSON.stringify({
     url: process.env.SUPABASE_URL || '',
     key: process.env.SUPABASE_ANON_KEY || '',
-    adminPasswordLogin: process.env.ADMIN_PASSWORD_LOGIN_ENABLED === 'true'
+    adminPasswordLogin: process.env.ADMIN_PASSWORD_LOGIN_ENABLED === 'true',
+    adminMfa: process.env.ADMIN_MFA_REQUIRED === 'true'
   }) + ';');
 };

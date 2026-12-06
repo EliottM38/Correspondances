@@ -40,7 +40,7 @@ module.exports=async function(req,res){
         if(m.author?.bot||m.webhook_id)continue;
         // Un contenu vide peut indiquer que l'accès Message Content n'est pas activé.
         // Ne pas ignorer silencieusement les pièces jointes ou messages illisibles.
-        if(typeof m.content!=='string'||!m.content.trim()||(Array.isArray(m.attachments)&&m.attachments.length))throw Error();
+        if(typeof m.content!=='string'||(!m.content.trim()&&!(Array.isArray(m.attachments)&&m.attachments.length)))throw Error();
         let statut=500;const fauxRes={setHeader(){},status(s){statut=s;return this},json(){return this}};
         await traiter({method:'POST',headers:{authorization:'Bearer '+gateway},body:{...m,guild_id:guild,channel_id:canal}},fauxRes);
         if(statut!==200)throw Error();

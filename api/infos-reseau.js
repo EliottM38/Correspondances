@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
     if (rows[0]?.value) {
       const value = JSON.parse(rows[0].value);
       if (value && typeof value === 'object' && !Array.isArray(value)) {
-        for (const k of ['nom', 'description', 'lien', 'libelleLien', 'iconeParking', 'iconeAgence', 'annonceTitre', 'annonceTexte', 'annonceDebut', 'annonceFin', 'horaires', 'photo', 'reseau', 'plan', 'planPDF', 'planDescription']) {
+        for (const k of ['nom', 'description', 'lien', 'libelleLien', 'iconeParking', 'iconeAgence', 'annonceTitre', 'annonceTexte', 'annonceDebut', 'annonceFin', 'horaires', 'photo', 'reseau', 'plan', 'planPDF', 'planDescription', 'traficManuel']) {
           if (typeof value[k] === 'string') data[k] = value[k].slice(0, 4000);
         }
         if (['parking', 'agence'].includes(type) && Array.isArray(value.horairesHebdo) && value.horairesHebdo.length === 7) {
@@ -33,6 +33,13 @@ module.exports = async (req, res) => {
             lignes:(Array.isArray(p.lignes) ? p.lignes : []).slice(0,30).filter(l => l && typeof l.id === 'string' && /^[A-Za-z0-9_:-]{1,100}$/.test(l.id) && typeof l.nom === 'string' && l.nom.trim()).map(l => ({
               id:l.id, nom:l.nom.slice(0,30), couleur:/^[a-f0-9]{6}$/i.test(l.couleur||'') ? l.couleur : '', couleurTexte:/^[a-f0-9]{6}$/i.test(l.couleurTexte||'') ? l.couleurTexte : '', mode:typeof l.mode === 'string' ? l.mode.slice(0,30) : '', direction:typeof l.direction === 'string' ? l.direction.slice(0,120) : ''
             }))
+          }));
+        }
+        if (type === 'reseau' && Array.isArray(value.actualitesReseau)) {
+          const https = v => { try { return typeof v === 'string' && new URL(v).protocol === 'https:' ? v.slice(0, 2048) : ''; } catch { return ''; } };
+          data.actualitesReseau = value.actualitesReseau.slice(0, 30).filter(a => a && typeof a.titre === 'string' && a.titre.trim()).map(a => ({
+            titre: a.titre.slice(0, 200), texte: typeof a.texte === 'string' ? a.texte.slice(0, 4000) : '',
+            image: https(a.image), lien: https(a.lien), libelle: typeof a.libelle === 'string' ? a.libelle.slice(0, 100) : ''
           }));
         }
         if (type === 'reseau') data.annonceActif = value.annonceActif === true;

@@ -17,8 +17,14 @@ let connexionGestion=null;
 if(compteGestion){
  ST_.del('t');ST_.del('ts');
  $('#dc').style.display='none';$('#admin-compte').hidden=false;
- try{connexionGestion=await window.creerConnexionGestion(window.__CFG);const repris=await connexionGestion.reprendre();if(repris)setTok(repris)}catch(e){$('#lm').textContent=e.message||'Connexion indisponible.'}
- $('#admin-compte').onsubmit=async ev=>{ev.preventDefault();const bouton=ev.currentTarget.querySelector('button');const email=$('#admin-email').value,motdepasse=$('#admin-motdepasse').value;bouton.disabled=true;$('#lm').textContent='Connexion…';try{if(!connexionGestion)throw Error('Connexion indisponible.');const resultat=await connexionGestion.connecter(email,motdepasse);$('#admin-motdepasse').value='';if(resultat.token){setTok(resultat.token);location.assign(location.pathname+'#home');location.reload()}}catch(e){$('#admin-motdepasse').value='';$('#lm').textContent=e.message||'Connexion impossible.';bouton.disabled=false}};
+ const afficherResultat=resultat=>{
+  if(resultat?.mfa){$('#admin-compte').hidden=true;$('#admin-mfa').hidden=false;$('#admin-code').value='';$('#admin-code').focus();$('#lm').textContent='Ouvrez votre application d’authentification.';return}
+  if(resultat?.token){setTok(resultat.token);location.assign(location.pathname+'#home');location.reload()}
+ };
+ try{connexionGestion=await window.creerConnexionGestion(window.__CFG);afficherResultat(await connexionGestion.reprendre())}catch(e){$('#lm').textContent=e.message||'Connexion indisponible.'}
+ $('#admin-compte').onsubmit=async ev=>{ev.preventDefault();const bouton=ev.currentTarget.querySelector('button');const email=$('#admin-email').value,motdepasse=$('#admin-motdepasse').value;bouton.disabled=true;$('#lm').textContent='Connexion…';try{if(!connexionGestion)throw Error('Connexion indisponible.');const resultat=await connexionGestion.connecter(email,motdepasse);$('#admin-motdepasse').value='';afficherResultat(resultat)}catch(e){$('#admin-motdepasse').value='';$('#lm').textContent=e.message||'Connexion impossible.'}finally{bouton.disabled=false}};
+ $('#admin-mfa').onsubmit=async ev=>{ev.preventDefault();const bouton=ev.currentTarget.querySelector('button');bouton.disabled=true;$('#lm').textContent='Vérification…';try{const resultat=await connexionGestion.verifierCode($('#admin-code').value.trim());$('#admin-code').value='';afficherResultat(resultat)}catch(e){$('#admin-code').value='';$('#lm').textContent=e.message||'Vérification impossible.';$('#admin-code').focus()}finally{bouton.disabled=false}};
+ $('#admin-mfa-annuler').onclick=async()=>{await connexionGestion?.annuler();$('#admin-code').value='';$('#admin-mfa').hidden=true;$('#admin-compte').hidden=false;$('#lm').textContent='';$('#admin-email').focus()};
 }
 if(location.hash.startsWith('#t=')){setTok(location.hash.slice(3));history.replaceState(0,'',location.pathname+'#home')}
 else T=lireTok();

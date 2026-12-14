@@ -4,3 +4,6 @@
 /docs
 /supabase
 *.md
+# Exclure les secrets même en cas de déploiement depuis un répertoire local.
+.env
+.env.*

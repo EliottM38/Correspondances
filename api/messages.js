@@ -90,7 +90,7 @@ module.exports = async (req, res) => {
   }
   const base = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
   const sk = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base || !sk) { res.status(500).json({ erreur: 'Variable SUPABASE_SERVICE_ROLE_KEY manquante dans Vercel.' }); return; }
+  if (!base || !sk) { res.status(503).json({ erreur: 'Service temporairement indisponible.' }); return; }
   const auth = req.headers.authorization || '';
   if (!/^Bearer \S+$/.test(auth)) { res.status(401).json({ erreur: 'Non connecté' }); return; }
   let me;
@@ -122,5 +122,5 @@ module.exports = async (req, res) => {
       if (!r.ok) throw new Error('Suppression du message impossible.');
       res.status(200).json({ ok: true });
     } else res.status(403).json({ erreur: 'Action non autorisée' });
-  } catch (e) { res.status(500).json({ erreur: e.message || 'Erreur' }); }
+  } catch { res.status(500).json({ erreur: 'Service temporairement indisponible.' }); }
 };
